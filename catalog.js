@@ -3,9 +3,11 @@ const filters = new URLSearchParams(location.search);
 const status = filters.get("status") ?? "ranked";
 const mode = filters.get("mode") || "";
 const query = filters.get("q") || "";
+const sorts = ["popular","plays","favorites","recent","updated","stars","title"];
+const sort = sorts.includes(filters.get("sort")) ? filters.get("sort") : "popular";
 const favoriteView = filters.get("favorites") === "1";
 const form = document.querySelector(".filters");
-for (const [field,value] of Object.entries({status,mode,q:query})) form.elements[field].value = value;
+for (const [field,value] of Object.entries({status,mode,sort,q:query})) form.elements[field].value = value;
 if (favoriteView) {
   const field = document.createElement("input");
   Object.assign(field,{type:"hidden", name:"favorites", value:"1"});
@@ -28,6 +30,35 @@ function link(text, href) {
   item.href = href;
   return item;
 }
+const modeInfo = [
+  ["osu","오스","◎"], ["taiko","태고","◉"], ["fruits","캐치","♧"], ["mania","매니아","▥"]
+];
+const modeNames = Object.fromEntries(modeInfo.map(([key,label]) => [key,label]));
+const modeBadge = (mode, label, icon, count) => {
+  const badge = element("span");
+  badge.className = "mode-badge";
+  badge.dataset.mode = mode;
+  badge.setAttribute("aria-label",label + " 난이도 " + count + "개");
+  badge.title = label + " 난이도 " + count + "개";
+  const mark = element("span",icon);
+  mark.setAttribute("aria-hidden","true");
+  const text = element("span",count + "개");
+  text.setAttribute("aria-hidden","true");
+  badge.append(mark,text);
+  return badge;
+};
+const number = value => Number(value) || 0;
+const timestamp = value => Date.parse(value) || 0;
+const displayTitle = map => map.title_unicode || map.title || "";
+const orderBy = {
+  popular:(a,b) => (number(b.map.plays) + 10 * number(b.map.favorites)) - (number(a.map.plays) + 10 * number(a.map.favorites)),
+  plays:(a,b) => number(b.map.plays) - number(a.map.plays),
+  favorites:(a,b) => number(b.map.favorites) - number(a.map.favorites),
+  recent:(a,b) => timestamp(b.map.submitted) - timestamp(a.map.submitted),
+  updated:(a,b) => timestamp(b.map.updated) - timestamp(a.map.updated),
+  stars:(a,b) => b.maxStars - a.maxStars,
+  title:(a,b) => displayTitle(a.map).localeCompare(displayTitle(b.map),"ko",{numeric:true,sensitivity:"base"}),
+};
 function card(map, difficulties) {
   const article = element("article");
   article.className = "map-card";
@@ -76,10 +107,18 @@ function card(map, difficulties) {
   content.append(actions);
   if (difficulties.length) {
     const detail = element("details");
-    detail.append(element("summary","난이도 " + difficulties.length + "개"));
+    const summary = element("summary");
+    const counts = element("span");
+    counts.className = "mode-counts";
+    for (const [mode,label,icon] of modeInfo) {
+      const count = difficulties.filter(diff => diff.mode === mode).length;
+      if (count) counts.append(modeBadge(mode,label,icon,count));
+    }
+    summary.append(counts);
+    detail.append(summary);
     for (const diff of difficulties) {
       const line = element("div");
-      line.append(link([diff.version,diff.mode,diff.stars + "★"].join(" · "),"https://osu.ppy.sh/beatmaps/" + diff.id));
+      line.append(link([diff.version,modeNames[diff.mode] || diff.mode,diff.stars == null ? "—" : diff.stars + "★"].join(" · "),"https://osu.ppy.sh/beatmaps/" + diff.id));
       detail.append(line);
     }
     content.append(detail);
@@ -116,11 +155,16 @@ async function display() {
     const matches = maps.filter(map => (!favoriteView || favoriteIds.has(map.id))
       && (status === "all" && !mode || map.difficulties.some(eligible))
       && [map.title,map.title_unicode,map.artist,map.artist_unicode,map.creator,...map.songs]
-        .some(value => value && value.normalize("NFKC").toLowerCase().includes(term)));
+        .some(value => value && value.normalize("NFKC").toLowerCase().includes(term)))
+      .map(map => {
+        const difficulties = map.difficulties.filter(eligible);
+        return {map,difficulties,maxStars:difficulties.reduce((max,diff) => Math.max(max,number(diff.stars)),0)};
+      });
+    matches.sort((a,b) => orderBy[sort](a,b) || a.map.id - b.map.id);
     const count = Math.max(1,Math.ceil(matches.length / 30));
     const page = Math.min(count,Math.max(1,Number.parseInt(filters.get("page"),10) || 1));
     info.textContent = matches.length ? matches.length + "개 비트맵 세트" : "조건에 맞는 비트맵이 없습니다.";
-    for (const map of matches.slice((page - 1) * 30,page * 30)) outlet.append(card(map,map.difficulties.filter(eligible)));
+    for (const {map,difficulties} of matches.slice((page - 1) * 30,page * 30)) outlet.append(card(map,difficulties));
     for (const [target,label] of [[page - 1,"← 이전"],[page + 1,"다음 →"]]) {
       if (target < 1 || target > count) continue;
       const href = new URLSearchParams(filters);
