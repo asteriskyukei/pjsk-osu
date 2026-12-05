@@ -5,16 +5,30 @@ const mode = filters.get("mode") || "";
 const query = filters.get("q") || "";
 const sorts = ["popular","plays","favorites","recent","updated","stars","title"];
 const sort = sorts.includes(filters.get("sort")) ? filters.get("sort") : "popular";
-const favoriteView = filters.get("favorites") === "1";
+const songView = filters.get("view") === "unmapped";
+const favoriteView = !songView && filters.get("favorites") === "1";
+const activeNav = document.querySelector(songView ? "#nav-unmapped" : favoriteView ? "#nav-favorites" : "#nav-maps");
+activeNav.classList.add("selected");
+activeNav.setAttribute("aria-current","page");
 const form = document.querySelector(".filters");
 for (const [field,value] of Object.entries({status,mode,sort,q:query})) form.elements[field].value = value;
-if (favoriteView) {
+if (songView || favoriteView) {
   const field = document.createElement("input");
-  Object.assign(field,{type:"hidden", name:"favorites", value:"1"});
+  Object.assign(field,{type:"hidden",name:songView ? "view" : "favorites",value:songView ? "unmapped" : "1"});
   form.append(field);
 }
 const outlet = document.querySelector("#maps");
 const info = document.querySelector("#status");
+if (songView) {
+  document.querySelector("#page-title").textContent = "미매핑 수록곡";
+  document.querySelector("#page-description").textContent = "현재 아카이브에서 연결된 비트맵이 없는 프로젝트 세카이 수록곡";
+  form.elements.q.placeholder = "곡명, 아티스트, 작곡가";
+  for (const field of ["status","mode","sort"]) {
+    form.elements[field].disabled = true;
+    form.elements[field].closest("label").hidden = true;
+  }
+  outlet.className = "song-grid";
+}
 const pagination = document.querySelector("#pages");
 const liveCatalog = "https://raw.githubusercontent.com/asteriskyukei/pjsk-osu/catalog-data/catalog.json";
 let shownRevision = null;
@@ -77,6 +91,15 @@ function card(map, difficulties) {
   content.className = "card-copy";
   content.append(element("strong",map.title_unicode || map.title),element("span",
     [map.artist_unicode || map.artist,map.creator,map.status].filter(Boolean).join(" · ")),element("small",map.source));
+  if (map.status === "pending") {
+    const chips = element("div");
+    chips.className = "chips";
+    const pending = element("span","랭크 가능성");
+    pending.className = "chip pending-chip";
+    pending.title = "Pending 상태입니다. 랭크 여부는 아직 확정되지 않았습니다.";
+    chips.append(pending);
+    content.append(chips);
+  }
   const actions = element("div");
   actions.className = "actions";
   actions.append(link("osu! 페이지",cover.href),link("다운로드",cover.href + "/download"));
@@ -138,6 +161,26 @@ function card(map, difficulties) {
   article.append(cover,content);
   return article;
 }
+function songCard(song) {
+  const card = element("article");
+  card.className = "song-card";
+  const art = element("div");
+  art.className = "art";
+  if (song.jacket) {
+    const image = element("img");
+    Object.assign(image,{src:song.jacket,alt:"",loading:"lazy"});
+    art.append(image);
+  }
+  const copy = element("div");
+  copy.className = "card-copy";
+  copy.append(element("strong",song.title));
+  const artist = song.artist || song.composer;
+  if (artist) copy.append(element("span",artist));
+  if (song.unit) copy.append(element("small",song.unit));
+  if (song.regions) copy.append(element("small",song.regions));
+  card.append(art,copy);
+  return card;
+}
 async function display() {
   if (refreshInProgress || playing) return;
   refreshInProgress = true;
@@ -155,8 +198,8 @@ async function display() {
       if (!response.ok) throw new Error();
       data = await response.json();
     }
-    const {updated,maps} = data;
-    if (!Array.isArray(maps) || !updated) throw new Error();
+    const {updated,maps,unmapped} = data;
+    if (!Array.isArray(maps) || !updated || (songView && !Array.isArray(unmapped))) throw new Error();
     if (shownRevision === updated && !fallback) return;
     shownRevision = fallback ? null : updated;
     document.querySelector("#updated").textContent = (fallback ? "배포본 데이터 · " : "공개 데이터 갱신 · ") + new Date(updated).toLocaleString("ko-KR");
@@ -164,7 +207,10 @@ async function display() {
     pagination.replaceChildren();
     const eligible = diff => (status === "all" || diff.status === status) && (!mode || diff.mode === mode);
     const term = query.normalize("NFKC").toLowerCase();
-    const matches = maps.filter(map => (!favoriteView || favoriteIds.has(map.id))
+    const matches = songView
+      ? unmapped.filter(song => [song.title,song.artist,song.composer,...song.aliases]
+        .some(value => value && value.normalize("NFKC").toLowerCase().includes(term)))
+      : maps.filter(map => (!favoriteView || favoriteIds.has(map.id))
       && (status === "all" && !mode || map.difficulties.some(eligible))
       && [map.title,map.title_unicode,map.artist,map.artist_unicode,map.creator,...map.songs]
         .some(value => value && value.normalize("NFKC").toLowerCase().includes(term)))
@@ -172,11 +218,15 @@ async function display() {
         const difficulties = map.difficulties.filter(eligible);
         return {map,difficulties,maxStars:difficulties.reduce((max,diff) => Math.max(max,number(diff.stars)),0)};
       });
-    matches.sort((a,b) => orderBy[sort](a,b) || a.map.id - b.map.id);
+    if (!songView) matches.sort((a,b) => orderBy[sort](a,b) || a.map.id - b.map.id);
     const count = Math.max(1,Math.ceil(matches.length / 30));
     const page = Math.min(count,Math.max(1,Number.parseInt(filters.get("page"),10) || 1));
-    info.textContent = matches.length ? matches.length + "개 비트맵 세트" : "조건에 맞는 비트맵이 없습니다.";
-    for (const {map,difficulties} of matches.slice((page - 1) * 30,page * 30)) outlet.append(card(map,difficulties));
+    info.textContent = songView
+      ? (matches.length ? matches.length + "곡" : "조건에 맞는 미매핑 수록곡이 없습니다.")
+      : (matches.length ? matches.length + "개 비트맵 세트" : "조건에 맞는 비트맵이 없습니다.");
+    for (const item of matches.slice((page - 1) * 30,page * 30)) {
+      outlet.append(songView ? songCard(item) : card(item.map,item.difficulties));
+    }
     if (matches.length) {
       const targets = Array.from({length:count},(_,index) => [index + 1,String(index + 1)]);
       if (page > 1) targets.unshift([page - 1,"← 이전"]);
