@@ -33,19 +33,22 @@ function link(text, href) {
 const modeInfo = [
   ["osu","오스","◎"], ["taiko","태고","🥁"], ["fruits","캐치","🍒"], ["mania","매니아","▥"]
 ];
-const modeNames = Object.fromEntries(modeInfo.map(([key,label]) => [key,label]));
 const modeBadge = (mode, label, icon, count) => {
   const badge = element("span");
   badge.className = "mode-badge";
   badge.dataset.mode = mode;
   badge.setAttribute("role","img");
-  badge.setAttribute("aria-label",label + " 난이도 " + count + "개");
-  badge.title = label + " 난이도 " + count + "개";
+  const description = count == null ? label : label + " 난이도 " + count + "개";
+  badge.setAttribute("aria-label",description);
+  badge.title = description;
   const mark = element("span",icon);
   mark.setAttribute("aria-hidden","true");
-  const text = element("span",count + "개");
-  text.setAttribute("aria-hidden","true");
-  badge.append(mark,text);
+  badge.append(mark);
+  if (count != null) {
+    const text = element("span",count + "개");
+    text.setAttribute("aria-hidden","true");
+    badge.append(text);
+  }
   return badge;
 };
 const number = value => Number(value) || 0;
@@ -119,7 +122,15 @@ function card(map, difficulties) {
     detail.append(summary);
     for (const diff of difficulties) {
       const line = element("div");
-      line.append(link([diff.version,modeNames[diff.mode] || diff.mode,diff.stars == null ? "—" : diff.stars + "★"].join(" · "),"https://osu.ppy.sh/beatmaps/" + diff.id));
+      line.className = "difficulty-row";
+      const difficulty = link(diff.version,"https://osu.ppy.sh/beatmaps/" + diff.id);
+      difficulty.className = "difficulty-link";
+      const mode = modeInfo.find(([key]) => key === diff.mode);
+      if (mode) difficulty.append(modeBadge(...mode));
+      const stars = element("span",diff.stars == null ? "—" : diff.stars + "★");
+      stars.className = "difficulty-stars";
+      difficulty.append(stars);
+      line.append(difficulty);
       detail.append(line);
     }
     content.append(detail);

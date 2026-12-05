@@ -19,3 +19,5 @@
 .mode-badge[data-mode=taiko]>span:first-child{color:var(--accent)}
 .mode-badge[data-mode=fruits]>span:first-child{color:#72a84f}
 .mode-badge[data-mode=mania]>span:first-child{color:#6c9df0}
+.difficulty-row .difficulty-link{display:flex;align-items:center;gap:.35rem;flex-wrap:wrap;padding:.15rem 0;overflow-wrap:anywhere}
+.difficulty-row .difficulty-stars{color:var(--muted);white-space:nowrap;font-size:.82rem}
