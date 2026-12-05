@@ -30,7 +30,7 @@ if (songView) {
   outlet.className = "song-grid";
 }
 const pagination = document.querySelector("#pages");
-const liveCatalog = "https://raw.githubusercontent.com/asteriskyukei/pjsk-osu/catalog-data/catalog.json";
+const liveCatalog = "https://raw.githubusercontent.com/asteriskyukei/pjsk-osu/catalog-data/catalog.json?schema=2";
 let shownRevision = null;
 let refreshInProgress = false;
 const favoriteIds = new Set(read("pages-favorites",[]));
@@ -191,6 +191,7 @@ async function display() {
       const response = await fetch(liveCatalog,{cache:"no-store",signal:AbortSignal.timeout(8000)});
       if (!response.ok) throw new Error();
       data = await response.json();
+      if (songView && !Array.isArray(data.unmapped)) throw new Error();
     } catch {
       if (shownRevision !== null) return;
       fallback = true;
