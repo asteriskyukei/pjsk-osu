@@ -48,3 +48,5 @@
 .song-jacket-placeholder{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:2rem}
 .song-card .art img{position:relative}
 #jacket-credit a{color:var(--brand);text-underline-offset:.2em}
+.map-meta-badge[data-type=plays]{color:#99e2e6;background:#83dce617}
+:root[data-theme=light] .map-meta-badge[data-type=plays]{color:#146b70}

@@ -118,6 +118,9 @@ function card(map, difficulties) {
     badge.dataset.status = map.status;
     metadata.append(badge);
   }
+  if (map.plays != null) {
+    metadata.append(metaBadge("plays","플레이","▶ " + countFormat.format(map.plays)));
+  }
   if (map.favorites != null) {
     metadata.append(metaBadge("favorites","osu! 즐겨찾기","♥ " + countFormat.format(map.favorites)));
   }
@@ -223,7 +226,7 @@ function songCard(song) {
     const image = element("img");
     Object.assign(image,{alt:"",loading:"lazy",decoding:"async"});
     image.addEventListener("error",() => image.remove(),{once:true});
-    image.src = song.jacket;
+    image.src = song.jacket.replace("/sekai-tw-assets/","/sekai-tc-assets/");
     art.append(image);
   }
   const copy = element("div");
