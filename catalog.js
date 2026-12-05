@@ -1,0 +1,111 @@
+"use strict";
+const filters = new URLSearchParams(location.search);
+const status = filters.get("status") ?? "ranked";
+const mode = filters.get("mode") || "";
+const query = filters.get("q") || "";
+const favoriteView = filters.get("favorites") === "1";
+const form = document.querySelector(".filters");
+for (const [field,value] of Object.entries({status,mode,q:query})) form.elements[field].value = value;
+if (favoriteView) {
+  const field = document.createElement("input");
+  Object.assign(field,{type:"hidden", name:"favorites", value:"1"});
+  form.append(field);
+}
+const outlet = document.querySelector("#maps");
+const info = document.querySelector("#status");
+const pagination = document.querySelector("#pages");
+const favoriteIds = new Set(read("pages-favorites",[]));
+const element = (tag,text) => {
+  const output = document.createElement(tag);
+  if (text != null) output.textContent = text;
+  return output;
+};
+function link(text, href) {
+  const item = element("a",text);
+  item.href = href;
+  return item;
+}
+function card(map, difficulties) {
+  const article = element("article");
+  article.className = "map-card";
+  const cover = link(null,"https://osu.ppy.sh/beatmapsets/" + map.id);
+  cover.className = "map-cover";
+  if (map.cover) {
+    const image = element("img");
+    Object.assign(image,{src:map.cover,alt:"",loading:"lazy"});
+    cover.append(image);
+  }
+  const content = element("div");
+  content.className = "card-copy";
+  content.append(element("strong",map.title_unicode || map.title),element("span",
+    [map.artist_unicode || map.artist,map.creator,map.status].filter(Boolean).join(" · ")),element("small",map.source));
+  const actions = element("div");
+  actions.className = "actions";
+  actions.append(link("osu! 페이지",cover.href),link("다운로드",cover.href + "/download"));
+  if (map.preview) {
+    const preview = element("button","▶");
+    preview.type = "button";
+    preview.setAttribute("aria-label","미리듣기");
+    preview.onclick = async () => {
+      if (playing === preview) { stopPreview(); return; }
+      stopPreview();
+      preview.dataset.label = "▶";
+      playing = preview;
+      const audio = new Audio(map.preview);
+      player = audio;
+      preview.textContent = "■ 중지";
+      audio.onended = () => { if (player === audio) stopPreview(); };
+      try { await audio.play(); } catch { if (player === audio) stopPreview(); }
+    };
+    actions.prepend(preview);
+  }
+  const favorite = element("button",favoriteIds.has(map.id) ? "♥" : "♡");
+  favorite.type = "button";
+  favorite.setAttribute("aria-label","즐겨찾기 전환");
+  favorite.onclick = () => {
+    if (favoriteIds.has(map.id)) favoriteIds.delete(map.id);
+    else favoriteIds.add(map.id);
+    favorite.textContent = favoriteIds.has(map.id) ? "♥" : "♡";
+    store("pages-favorites",[...favoriteIds]);
+    if (favoriteView) article.remove();
+  };
+  actions.append(favorite);
+  content.append(actions);
+  if (difficulties.length) {
+    const detail = element("details");
+    detail.append(element("summary","난이도 " + difficulties.length + "개"));
+    for (const diff of difficulties) {
+      const line = element("div");
+      line.append(link([diff.version,diff.mode,diff.stars + "★"].join(" · "),"https://osu.ppy.sh/beatmaps/" + diff.id));
+      detail.append(line);
+    }
+    content.append(detail);
+  }
+  article.append(cover,content);
+  return article;
+}
+async function display() {
+  try {
+    const response = await fetch("./catalog.json");
+    if (!response.ok) throw new Error();
+    const {updated,maps} = await response.json();
+    document.querySelector("#updated").textContent = "공개 데이터 갱신 · " + new Date(updated).toLocaleString("ko-KR");
+    const eligible = diff => (status === "all" || diff.status === status) && (!mode || diff.mode === mode);
+    const term = query.normalize("NFKC").toLowerCase();
+    const matches = maps.filter(map => (!favoriteView || favoriteIds.has(map.id))
+      && (status === "all" && !mode || map.difficulties.some(eligible))
+      && [map.title,map.title_unicode,map.artist,map.artist_unicode,map.creator,...map.songs]
+        .some(value => value && value.normalize("NFKC").toLowerCase().includes(term)));
+    const count = Math.max(1,Math.ceil(matches.length / 30));
+    const page = Math.min(count,Math.max(1,Number.parseInt(filters.get("page"),10) || 1));
+    info.textContent = matches.length ? matches.length + "개 비트맵 세트" : "조건에 맞는 비트맵이 없습니다.";
+    for (const map of matches.slice((page - 1) * 30,page * 30)) outlet.append(card(map,map.difficulties.filter(eligible)));
+    for (const [target,label] of [[page - 1,"← 이전"],[page + 1,"다음 →"]]) {
+      if (target < 1 || target > count) continue;
+      const href = new URLSearchParams(filters);
+      href.set("page",target);
+      pagination.append(link(label,"?" + href));
+    }
+  } catch { info.textContent = "공개 데이터를 불러오지 못했습니다."; }
+}
+display();
