@@ -150,7 +150,10 @@ function appendGroups(container, groups) {
   const badges = element("div");
   badges.className = "group-badges";
   for (const group of groups) {
-    const badge = link(groupLabels[group] || group,"?" + (songView ? "view=unmapped&" : "status=" + encodeURIComponent(status) + "&") + "group=" + encodeURIComponent(group));
+    const href = new URLSearchParams(filters);
+    href.set("group",group);
+    href.delete("page");
+    const badge = link(groupLabels[group] || group,"?" + href);
     badge.className = "group-badge";
     badge.dataset.group = group;
     badges.append(badge);
