@@ -266,7 +266,7 @@ async function display() {
       const response = await fetch(liveCatalog,{cache:"no-store",signal:AbortSignal.timeout(8000)});
       if (!response.ok) throw new Error();
       data = await response.json();
-      if (songView && !Array.isArray(data.unmapped)) throw new Error();
+      if (songView && (data.schema !== 2 || !Array.isArray(data.unmapped))) throw new Error();
     } catch {
       if (shownRevision !== null) return;
       fallback = true;
