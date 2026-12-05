@@ -21,3 +21,7 @@
 .mode-badge[data-mode=mania]>span:first-child{color:#6c9df0}
 .difficulty-row .difficulty-link{display:flex;align-items:center;gap:.35rem;flex-wrap:wrap;padding:.15rem 0;overflow-wrap:anywhere}
 .difficulty-row .difficulty-stars{color:var(--muted);white-space:nowrap;font-size:.82rem}
+.numbered-pages{flex-wrap:wrap;align-items:center;gap:.4rem}
+.numbered-pages a{display:grid;place-items:center;min-width:2.4rem;min-height:2.4rem;padding:.25rem .55rem;border:1px solid var(--line);border-radius:9px;background:var(--panel);font-variant-numeric:tabular-nums}
+.numbered-pages a[aria-current=page]{background:var(--brand);color:var(--ink);border-color:var(--brand);font-weight:750}
+.numbered-pages a:hover{border-color:var(--brand)}

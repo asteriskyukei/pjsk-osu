@@ -177,11 +177,20 @@ async function display() {
     const page = Math.min(count,Math.max(1,Number.parseInt(filters.get("page"),10) || 1));
     info.textContent = matches.length ? matches.length + "개 비트맵 세트" : "조건에 맞는 비트맵이 없습니다.";
     for (const {map,difficulties} of matches.slice((page - 1) * 30,page * 30)) outlet.append(card(map,difficulties));
-    for (const [target,label] of [[page - 1,"← 이전"],[page + 1,"다음 →"]]) {
-      if (target < 1 || target > count) continue;
-      const href = new URLSearchParams(filters);
-      href.set("page",target);
-      pagination.append(link(label,"?" + href));
+    if (matches.length) {
+      const targets = Array.from({length:count},(_,index) => [index + 1,String(index + 1)]);
+      if (page > 1) targets.unshift([page - 1,"← 이전"]);
+      if (page < count) targets.push([page + 1,"다음 →"]);
+      for (const [target,label] of targets) {
+        const href = new URLSearchParams(filters);
+        href.set("page",target);
+        const pageLink = link(label,"?" + href);
+        if (label === String(target)) {
+          pageLink.setAttribute("aria-label",label + " 페이지");
+          if (target === page) pageLink.setAttribute("aria-current","page");
+        }
+        pagination.append(pageLink);
+      }
     }
   } catch {
     if (shownRevision === null) info.textContent = "공개 데이터를 불러오지 못했습니다.";
