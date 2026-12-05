@@ -14,6 +14,9 @@ if (favoriteView) {
 const outlet = document.querySelector("#maps");
 const info = document.querySelector("#status");
 const pagination = document.querySelector("#pages");
+const liveCatalog = "https://raw.githubusercontent.com/asteriskyukei/pjsk-osu/catalog-data/catalog.json";
+let shownRevision = null;
+let refreshInProgress = false;
 const favoriteIds = new Set(read("pages-favorites",[]));
 const element = (tag,text) => {
   const output = document.createElement(tag);
@@ -85,11 +88,29 @@ function card(map, difficulties) {
   return article;
 }
 async function display() {
+  if (refreshInProgress || playing) return;
+  refreshInProgress = true;
   try {
-    const response = await fetch("./catalog.json");
-    if (!response.ok) throw new Error();
-    const {updated,maps} = await response.json();
-    document.querySelector("#updated").textContent = "공개 데이터 갱신 · " + new Date(updated).toLocaleString("ko-KR");
+    let data;
+    let fallback = false;
+    try {
+      const response = await fetch(liveCatalog,{cache:"no-store",signal:AbortSignal.timeout(8000)});
+      if (!response.ok) throw new Error();
+      data = await response.json();
+    } catch {
+      if (shownRevision !== null) return;
+      fallback = true;
+      const response = await fetch("./catalog.json");
+      if (!response.ok) throw new Error();
+      data = await response.json();
+    }
+    const {updated,maps} = data;
+    if (!Array.isArray(maps) || !updated) throw new Error();
+    if (shownRevision === updated && !fallback) return;
+    shownRevision = fallback ? null : updated;
+    document.querySelector("#updated").textContent = (fallback ? "배포본 데이터 · " : "공개 데이터 갱신 · ") + new Date(updated).toLocaleString("ko-KR");
+    outlet.replaceChildren();
+    pagination.replaceChildren();
     const eligible = diff => (status === "all" || diff.status === status) && (!mode || diff.mode === mode);
     const term = query.normalize("NFKC").toLowerCase();
     const matches = maps.filter(map => (!favoriteView || favoriteIds.has(map.id))
@@ -106,6 +127,10 @@ async function display() {
       href.set("page",target);
       pagination.append(link(label,"?" + href));
     }
-  } catch { info.textContent = "공개 데이터를 불러오지 못했습니다."; }
+  } catch {
+    if (shownRevision === null) info.textContent = "공개 데이터를 불러오지 못했습니다.";
+  } finally { refreshInProgress = false; }
 }
 display();
+setInterval(() => { if (!document.hidden) display(); },60000);
+document.addEventListener("visibilitychange",() => { if (!document.hidden) display(); });
