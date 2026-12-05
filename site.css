@@ -27,3 +27,21 @@
 .numbered-pages a:hover{border-color:var(--brand)}
 .filters label[hidden]{display:none}
 .pending-chip{border-color:var(--accent);color:var(--accent);font-weight:700}
+.map-metadata{display:flex;flex-wrap:wrap;align-items:center;gap:.35rem;margin:.15rem 0}
+.map-meta-badge{display:inline-flex;align-items:center;gap:.28rem;padding:.15rem .45rem;border-radius:7px;border:1px solid currentColor;font-size:.72rem;line-height:1.4;overflow-wrap:anywhere}
+.map-meta-badge>span{opacity:.85}
+.map-meta-badge[data-type=mapper]{color:#8faefe;background:#7299ff1a}
+.map-meta-badge[data-type=favorites]{color:#f69bc2;background:#e99ac313}
+.map-meta-badge[data-type=status]{color:#b6c2cf;background:#a2acba19}
+.map-meta-badge[data-status=ranked],.map-meta-badge[data-status=approved]{color:#83e7bf;background:#72deac18}
+.map-meta-badge[data-status=pending],.map-meta-badge[data-status=qualified]{color:#f4c178;background:#f9b85217}
+.map-meta-badge[data-status=loved]{color:#f58cb5;background:#f58cb517}
+:root[data-theme=light] .map-meta-badge[data-type=mapper]{color:#284b9c}
+:root[data-theme=light] .map-meta-badge[data-type=favorites],:root[data-theme=light] .map-meta-badge[data-status=loved]{color:#9c285e}
+:root[data-theme=light] .map-meta-badge[data-type=status]{color:#526177}
+:root[data-theme=light] .map-meta-badge[data-status=ranked],:root[data-theme=light] .map-meta-badge[data-status=approved]{color:#197450}
+:root[data-theme=light] .map-meta-badge[data-status=pending],:root[data-theme=light] .map-meta-badge[data-status=qualified]{color:#855211}
+.preview-volume{display:grid;grid-template-columns:auto minmax(0,1fr) 3ch;align-items:center;gap:.5rem;padding:.3rem .5rem;background:var(--raised);border-radius:8px}
+.preview-volume[hidden]{display:none}
+.preview-volume input{padding:0;accent-color:var(--brand)}
+.preview-volume output{font-variant-numeric:tabular-nums;text-align:right;min-width:3.5ch}

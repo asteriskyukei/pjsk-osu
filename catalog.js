@@ -30,7 +30,7 @@ if (songView) {
   outlet.className = "song-grid";
 }
 const pagination = document.querySelector("#pages");
-const liveCatalog = "https://raw.githubusercontent.com/asteriskyukei/pjsk-osu/catalog-data/catalog.json?schema=2";
+const liveCatalog = "https://raw.githubusercontent.com/asteriskyukei/pjsk-osu/refs/heads/catalog-data/catalog.json";
 let shownRevision = null;
 let refreshInProgress = false;
 const favoriteIds = new Set(read("pages-favorites",[]));
@@ -77,6 +77,24 @@ const orderBy = {
   stars:(a,b) => b.maxStars - a.maxStars,
   title:(a,b) => displayTitle(a.map).localeCompare(displayTitle(b.map),"ko",{numeric:true,sensitivity:"base"}),
 };
+const statusLabels = {ranked:"Ranked",approved:"Approved",qualified:"Qualified",loved:"Loved",
+  pending:"Pending",wip:"WIP",graveyard:"Graveyard"};
+const countFormat = new Intl.NumberFormat("ko-KR");
+let previewVolume = Math.min(100,Math.max(0,Number(read("preview-volume",65)) || 0));
+let visibleVolume = null;
+function stopCatalogPreview() {
+  stopPreview();
+  if (visibleVolume) visibleVolume.hidden = true;
+  visibleVolume = null;
+}
+function metaBadge(type,label,value) {
+  const badge = element("span");
+  badge.className = "map-meta-badge";
+  badge.dataset.type = type;
+  badge.append(element("span",label),element("strong",value));
+  return badge;
+}
+
 function card(map, difficulties) {
   const article = element("article");
   article.className = "map-card";
@@ -89,34 +107,63 @@ function card(map, difficulties) {
   }
   const content = element("div");
   content.className = "card-copy";
-  content.append(element("strong",map.title_unicode || map.title),element("span",
-    [map.artist_unicode || map.artist,map.creator,map.status].filter(Boolean).join(" · ")),element("small",map.source));
+  content.append(element("strong",map.title_unicode || map.title));
+  if (map.artist_unicode || map.artist) content.append(element("span",map.artist_unicode || map.artist));
+  const metadata = element("div");
+  metadata.className = "map-metadata";
+  if (map.creator) metadata.append(metaBadge("mapper","매퍼",map.creator));
+  if (map.status) {
+    const badge = metaBadge("status","상태",statusLabels[map.status] || map.status);
+    badge.dataset.status = map.status;
+    metadata.append(badge);
+  }
+  if (map.favorites != null) {
+    metadata.append(metaBadge("favorites","osu! 즐겨찾기","♥ " + countFormat.format(map.favorites)));
+  }
   if (map.status === "pending") {
-    const chips = element("div");
-    chips.className = "chips";
     const pending = element("span","랭크 가능성");
     pending.className = "chip pending-chip";
     pending.title = "Pending 상태입니다. 랭크 여부는 아직 확정되지 않았습니다.";
-    chips.append(pending);
-    content.append(chips);
+    metadata.append(pending);
   }
+  content.append(metadata,element("small",map.source));
   const actions = element("div");
   actions.className = "actions";
   actions.append(link("osu! 페이지",cover.href),link("다운로드",cover.href + "/download"));
+  let volumeControl;
   if (map.preview) {
     const preview = element("button","▶");
     preview.type = "button";
     preview.setAttribute("aria-label","미리듣기");
+    volumeControl = element("label");
+    volumeControl.className = "preview-volume";
+    volumeControl.hidden = true;
+    const slider = element("input");
+    Object.assign(slider,{type:"range",min:0,max:100,step:1,value:previewVolume});
+    slider.setAttribute("aria-label","미리듣기 볼륨");
+    const value = element("output",previewVolume + "%");
+    slider.addEventListener("input",() => {
+      previewVolume = Number(slider.value);
+      value.textContent = previewVolume + "%";
+      if (playing === preview && player) player.volume = previewVolume / 100;
+      store("preview-volume",previewVolume);
+    });
+    volumeControl.append(element("span","볼륨"),slider,value);
     preview.onclick = async () => {
-      if (playing === preview) { stopPreview(); return; }
-      stopPreview();
+      if (playing === preview) { stopCatalogPreview(); return; }
+      stopCatalogPreview();
       preview.dataset.label = "▶";
       playing = preview;
       const audio = new Audio(map.preview);
       player = audio;
+      audio.volume = previewVolume / 100;
+      slider.value = previewVolume;
+      value.textContent = previewVolume + "%";
+      visibleVolume = volumeControl;
+      volumeControl.hidden = false;
       preview.textContent = "■ 중지";
-      audio.onended = () => { if (player === audio) stopPreview(); };
-      try { await audio.play(); } catch { if (player === audio) stopPreview(); }
+      audio.onended = () => { if (player === audio) stopCatalogPreview(); };
+      try { await audio.play(); } catch { if (player === audio) stopCatalogPreview(); }
     };
     actions.prepend(preview);
   }
@@ -132,6 +179,7 @@ function card(map, difficulties) {
   };
   actions.append(favorite);
   content.append(actions);
+  if (volumeControl) content.append(volumeControl);
   if (difficulties.length) {
     const detail = element("details");
     const summary = element("summary");
