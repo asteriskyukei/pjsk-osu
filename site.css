@@ -52,3 +52,7 @@
 :root[data-theme=light] .map-meta-badge[data-type=plays]{color:#146b70}
 .preview-feedback:empty{display:none}
 .song-card .actions button{font-size:.83rem;padding:.35rem .55rem}
+.group-badges{display:flex;flex-wrap:wrap;gap:.3rem}
+.group-badge{display:inline-flex;padding:.15rem .43rem;border:1px solid currentColor;border-radius:20px;color:var(--accent);font-size:.72rem;line-height:1.35;overflow-wrap:anywhere}
+.group-badge[data-group=virtual-singer],.group-badge[data-group=more-more-jump]{color:var(--brand)}
+.group-badge:hover{text-decoration:underline}

@@ -11,7 +11,11 @@ const activeNav = document.querySelector(songView ? "#nav-unmapped" : favoriteVi
 activeNav.classList.add("selected");
 activeNav.setAttribute("aria-current","page");
 const form = document.querySelector(".filters");
-for (const [field,value] of Object.entries({status,mode,sort,q:query})) form.elements[field].value = value;
+const groupLabels = Object.fromEntries(Array.from(form.elements.group.options,
+  option => [option.value,option.textContent]));
+const requestedGroup = filters.get("group") || "";
+const group = Object.hasOwn(groupLabels,requestedGroup) ? requestedGroup : "";
+for (const [field,value] of Object.entries({status,mode,sort,group,q:query})) form.elements[field].value = value;
 if (songView || favoriteView) {
   const field = document.createElement("input");
   Object.assign(field,{type:"hidden",name:songView ? "view" : "favorites",value:songView ? "unmapped" : "1"});
@@ -141,6 +145,19 @@ function metaBadge(type,label,value) {
   return badge;
 }
 
+function appendGroups(container, groups) {
+  if (!groups?.length) return;
+  const badges = element("div");
+  badges.className = "group-badges";
+  for (const group of groups) {
+    const badge = link(groupLabels[group] || group,"?" + (songView ? "view=unmapped&" : "status=" + encodeURIComponent(status) + "&") + "group=" + encodeURIComponent(group));
+    badge.className = "group-badge";
+    badge.dataset.group = group;
+    badges.append(badge);
+  }
+  container.append(badges);
+}
+
 function card(map, difficulties) {
   const article = element("article");
   article.className = "map-card";
@@ -175,7 +192,9 @@ function card(map, difficulties) {
     pending.title = "Pending 상태입니다. 랭크 여부는 아직 확정되지 않았습니다.";
     metadata.append(pending);
   }
-  content.append(metadata,element("small",map.source));
+  content.append(metadata);
+  appendGroups(content,map.groups);
+  content.append(element("small",map.source));
   const actions = element("div");
   actions.className = "actions";
   actions.append(link("osu! 페이지",cover.href),link("다운로드",cover.href + "/download"));
@@ -244,7 +263,8 @@ function songCard(song) {
   copy.append(element("strong",song.title));
   const artist = song.artist || song.composer;
   if (artist) copy.append(element("span",artist));
-  if (song.unit) copy.append(element("small",song.unit));
+  appendGroups(copy,song.groups);
+  if (song.unit && !song.groups?.length) copy.append(element("small",song.unit));
   if (song.regions) copy.append(element("small",song.regions));
   if (song.preview) {
     const preview = makePreview(song.preview,"▶ 미리듣기");
@@ -266,7 +286,7 @@ async function display() {
       const response = await fetch(liveCatalog,{cache:"no-store",signal:AbortSignal.timeout(8000)});
       if (!response.ok) throw new Error();
       data = await response.json();
-      if (songView && (data.schema !== 2 || !Array.isArray(data.unmapped))) throw new Error();
+      if (data.schema !== 3 || (songView && !Array.isArray(data.unmapped))) throw new Error();
     } catch {
       if (shownRevision !== null) return;
       fallback = true;
@@ -283,10 +303,11 @@ async function display() {
     pagination.replaceChildren();
     const eligible = diff => (status === "all" || diff.status === status) && (!mode || diff.mode === mode);
     const term = query.normalize("NFKC").toLowerCase();
+    const inGroup = item => !group || item.groups?.includes(group);
     const matches = songView
-      ? unmapped.filter(song => [song.title,song.artist,song.composer,...song.aliases]
+      ? unmapped.filter(song => inGroup(song) && [song.title,song.artist,song.composer,...song.aliases]
         .some(value => value && value.normalize("NFKC").toLowerCase().includes(term)))
-      : maps.filter(map => (!favoriteView || favoriteIds.has(map.id))
+      : maps.filter(map => inGroup(map) && (!favoriteView || favoriteIds.has(map.id))
       && (status === "all" && !mode || map.difficulties.some(eligible))
       && [map.title,map.title_unicode,map.artist,map.artist_unicode,map.creator,...map.songs]
         .some(value => value && value.normalize("NFKC").toLowerCase().includes(term)))
