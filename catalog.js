@@ -24,9 +24,9 @@ if (songView || favoriteView) {
 const outlet = document.querySelector("#maps");
 const info = document.querySelector("#status");
 if (songView) {
-  document.querySelector("#page-title").textContent = "미매핑 수록곡";
-  document.querySelector("#page-description").textContent = "현재 아카이브에서 연결된 비트맵이 없는 프로젝트 세카이 수록곡";
-  form.elements.q.placeholder = "곡명, 아티스트, 작곡가";
+  document.querySelector("#page-title").textContent = t("unmapped");
+  document.querySelector("#page-description").textContent = t("unmappedDescription");
+  form.elements.q.placeholder = t("songQuery");
   for (const field of ["status","mode","sort"]) {
     form.elements[field].disabled = true;
     form.elements[field].closest("label").hidden = true;
@@ -50,21 +50,21 @@ function link(text, href) {
   return item;
 }
 const modeInfo = [
-  ["osu","오스","◎"], ["taiko","태고","🥁"], ["fruits","캐치","🍒"], ["mania","매니아","▥"]
+  ["osu",t("osu"),"◎"], ["taiko",t("taiko"),"🥁"], ["fruits",t("fruits"),"🍒"], ["mania",t("mania"),"▥"]
 ];
 const modeBadge = (mode, label, icon, count) => {
   const badge = element("span");
   badge.className = "mode-badge";
   badge.dataset.mode = mode;
   badge.setAttribute("role","img");
-  const description = count == null ? label : label + " 난이도 " + count + "개";
+  const description = count == null ? label : label + " · " + t("diffCount",count);
   badge.setAttribute("aria-label",description);
   badge.title = description;
   const mark = element("span",icon);
   mark.setAttribute("aria-hidden","true");
   badge.append(mark);
   if (count != null) {
-    const text = element("span",count + "개");
+    const text = element("span",t("diffCount",count));
     text.setAttribute("aria-hidden","true");
     badge.append(text);
   }
@@ -80,14 +80,13 @@ const orderBy = {
   recent:(a,b) => timestamp(b.map.submitted) - timestamp(a.map.submitted),
   updated:(a,b) => timestamp(b.map.updated) - timestamp(a.map.updated),
   stars:(a,b) => b.maxStars - a.maxStars,
-  title:(a,b) => displayTitle(a.map).localeCompare(displayTitle(b.map),"ko",{numeric:true,sensitivity:"base"}),
+  title:(a,b) => displayTitle(a.map).localeCompare(displayTitle(b.map),uiLocale,{numeric:true,sensitivity:"base"}),
 };
-const statusLabels = {ranked:"Ranked",approved:"Approved",qualified:"Qualified",loved:"Loved",
-  pending:"Pending",wip:"WIP",graveyard:"Graveyard"};
-const countFormat = new Intl.NumberFormat("ko-KR");
+const countFormat = new Intl.NumberFormat(uiLocale);
 let previewVolume = Math.min(100,Math.max(0,Number(read("preview-volume",65)) || 0));
 let visibleVolume = null;
 function stopCatalogPreview() {
+  if (playing) playing.setAttribute("aria-label",t("preview"));
   stopPreview();
   if (visibleVolume) visibleVolume.hidden = true;
   visibleVolume = null;
@@ -98,13 +97,13 @@ function makePreview(url,label = "▶") {
   feedback.setAttribute("role","status");
   const preview = element("button",label);
   preview.type = "button";
-  preview.setAttribute("aria-label","미리듣기");
+  preview.setAttribute("aria-label",t("preview"));
   const volumeControl = element("label");
   volumeControl.className = "preview-volume";
   volumeControl.hidden = true;
   const slider = element("input");
   Object.assign(slider,{type:"range",min:0,max:100,step:1,value:previewVolume});
-  slider.setAttribute("aria-label","미리듣기 볼륨");
+  slider.setAttribute("aria-label",t("previewVolume"));
   const value = element("output",previewVolume + "%");
   slider.addEventListener("input",() => {
     previewVolume = Number(slider.value);
@@ -112,7 +111,7 @@ function makePreview(url,label = "▶") {
     if (playing === preview && player) player.volume = previewVolume / 100;
     store("preview-volume",previewVolume);
   });
-  volumeControl.append(element("span","볼륨"),slider,value);
+  volumeControl.append(element("span",t("volume")),slider,value);
   preview.onclick = async () => {
     if (playing === preview) { stopCatalogPreview(); return; }
     stopCatalogPreview();
@@ -126,12 +125,13 @@ function makePreview(url,label = "▶") {
     value.textContent = previewVolume + "%";
     visibleVolume = volumeControl;
     volumeControl.hidden = false;
-    preview.textContent = "■ 중지";
+    preview.textContent = "■ " + t("stop");
+    preview.setAttribute("aria-label",t("stop"));
     audio.onended = () => { if (player === audio) stopCatalogPreview(); };
     try { await audio.play(); } catch {
       if (player === audio && playing === preview) {
         stopCatalogPreview();
-        feedback.textContent = "음원을 재생하지 못했습니다. 다시 시도해 주세요.";
+        feedback.textContent = t("audioError");
       }
     }
   };
@@ -183,22 +183,22 @@ function card(map, difficulties) {
   if (map.artist_unicode || map.artist) content.append(element("span",map.artist_unicode || map.artist));
   const metadata = element("div");
   metadata.className = "map-metadata";
-  if (map.creator) metadata.append(metaBadge("mapper","매퍼",map.creator));
+  if (map.creator) metadata.append(metaBadge("mapper",t("mapper"),map.creator));
   if (map.status) {
-    const badge = metaBadge("status","상태",statusLabels[map.status] || map.status);
+    const badge = metaBadge("status",t("status"),t(map.status));
     badge.dataset.status = map.status;
     metadata.append(badge);
   }
   if (map.plays != null) {
-    metadata.append(metaBadge("plays","플레이","▶ " + countFormat.format(map.plays)));
+    metadata.append(metaBadge("plays",t("plays"),"▶ " + countFormat.format(map.plays)));
   }
   if (map.favorites != null) {
-    metadata.append(metaBadge("favorites","osu! 즐겨찾기","♥ " + countFormat.format(map.favorites)));
+    metadata.append(metaBadge("favorites",t("osuFavorites"),"♥ " + countFormat.format(map.favorites)));
   }
   if (map.status === "pending") {
-    const pending = element("span","랭크 가능성");
+    const pending = element("span",t("rankPotential"));
     pending.className = "chip pending-chip";
-    pending.title = "Pending 상태입니다. 랭크 여부는 아직 확정되지 않았습니다.";
+    pending.title = t("rankHelp");
     metadata.append(pending);
   }
   content.append(metadata);
@@ -206,15 +206,15 @@ function card(map, difficulties) {
   content.append(element("small",map.source));
   const actions = element("div");
   actions.className = "actions";
-  const osuPage = link("osu! 페이지",cover.href);
+  const osuPage = link(t("osuPage"),cover.href);
   osuPage.target = "_blank";
   osuPage.rel = "noopener noreferrer";
-  actions.append(osuPage,link("다운로드",cover.href + "/download"));
+  actions.append(osuPage,link(t("download"),cover.href + "/download"));
   const previewControls = map.preview ? makePreview(map.preview) : null;
   if (previewControls) actions.prepend(previewControls.button);
   const favorite = element("button",favoriteIds.has(map.id) ? "♥" : "♡");
   favorite.type = "button";
-  favorite.setAttribute("aria-label","즐겨찾기 전환");
+  favorite.setAttribute("aria-label",t("favoriteToggle"));
   favorite.onclick = () => {
     if (favoriteIds.has(map.id)) favoriteIds.delete(map.id);
     else favoriteIds.add(map.id);
@@ -279,7 +279,7 @@ function songCard(song) {
   if (song.unit && !song.groups?.length) copy.append(element("small",song.unit));
   if (song.regions) copy.append(element("small",song.regions));
   if (song.preview) {
-    const preview = makePreview(song.preview,"▶ 미리듣기");
+    const preview = makePreview(song.preview,"▶ " + t("preview"));
     const actions = element("div");
     actions.className = "actions";
     actions.append(preview.button);
@@ -363,11 +363,11 @@ async function display() {
     if (!Array.isArray(maps) || !updated || (songView && !Array.isArray(unmapped))) throw new Error();
     if (shownRevision === updated && !fallback) return;
     shownRevision = fallback ? null : updated;
-    document.querySelector("#updated").textContent = (fallback ? "배포본 데이터 · " : "공개 데이터 갱신 · ") + new Date(updated).toLocaleString("ko-KR");
+    document.querySelector("#updated").textContent = t(fallback ? "snapshot" : "dataUpdated") + " · " + new Date(updated).toLocaleString(uiLocale);
     loadedCatalog = {maps,unmapped};
     renderResults(loadedCatalog);
   } catch {
-    if (shownRevision === null) info.textContent = "공개 데이터를 불러오지 못했습니다.";
+    if (shownRevision === null) info.textContent = t("loadError");
   } finally { refreshInProgress = false; }
 }
 function renderResults({maps,unmapped}) {
@@ -391,21 +391,21 @@ function renderResults({maps,unmapped}) {
   const count = Math.max(1,Math.ceil(matches.length / 30));
   const page = Math.min(count,Math.max(1,Number.parseInt(filters.get("page"),10) || 1));
   info.textContent = songView
-    ? (matches.length ? matches.length + "곡" : "조건에 맞는 미매핑 수록곡이 없습니다.")
-    : (matches.length ? matches.length + "개 비트맵 세트" : "조건에 맞는 비트맵이 없습니다.");
+    ? (matches.length ? t("songCount",countFormat.format(matches.length)) : t("noSongs"))
+    : (matches.length ? t("mapCount",countFormat.format(matches.length)) : t("noMaps"));
   for (const item of matches.slice((page - 1) * 30,page * 30)) {
     outlet.append(songView ? songCard(item) : card(item.map,item.difficulties));
   }
   if (matches.length) {
     const targets = Array.from({length:count},(_,index) => [index + 1,String(index + 1)]);
-    if (page > 1) targets.unshift([page - 1,"← 이전"]);
-    if (page < count) targets.push([page + 1,"다음 →"]);
+    if (page > 1) targets.unshift([page - 1,t("previous")]);
+    if (page < count) targets.push([page + 1,t("next")]);
     for (const [target,label] of targets) {
       const href = new URLSearchParams(filters);
       href.set("page",target);
       const pageLink = link(label,"?" + href);
       if (label === String(target)) {
-        pageLink.setAttribute("aria-label",label + " 페이지");
+        pageLink.setAttribute("aria-label",t("page",label));
         if (target === page) pageLink.setAttribute("aria-current","page");
       }
       pageLink.addEventListener("click",event => {
