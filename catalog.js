@@ -206,7 +206,10 @@ function card(map, difficulties) {
   content.append(element("small",map.source));
   const actions = element("div");
   actions.className = "actions";
-  actions.append(link("osu! 페이지",cover.href),link("다운로드",cover.href + "/download"));
+  const osuPage = link("osu! 페이지",cover.href);
+  osuPage.target = "_blank";
+  osuPage.rel = "noopener noreferrer";
+  actions.append(osuPage,link("다운로드",cover.href + "/download"));
   const previewControls = map.preview ? makePreview(map.preview) : null;
   if (previewControls) actions.prepend(previewControls.button);
   const favorite = element("button",favoriteIds.has(map.id) ? "♥" : "♡");
