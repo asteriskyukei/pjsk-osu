@@ -65,3 +65,25 @@
 .all-groups-mark{height:45px;display:grid;place-items:center;font-size:1.5rem;color:var(--brand)}
 @media(max-width:900px){.group-options{grid-template-columns:repeat(4,minmax(0,1fr))}}
 @media(max-width:480px){.group-options{grid-template-columns:repeat(3,minmax(0,1fr))}}
+:root[data-palette=rose]{--brand:#ffd0e6;--accent:#ffb5d8;--ink:#4b1933}
+:root[data-palette=lagoon]{--brand:#a7eddf;--accent:#a9e4f5;--ink:#103d40}
+:root[data-palette=orchid]{--brand:#e3d1ff;--accent:#efb6fa;--ink:#372556}
+:root[data-palette=amber]{--brand:#ffe1aa;--accent:#ffd28c;--ink:#482c0c}
+:root[data-theme=light][data-palette=rose]{--brand:#9b345f;--accent:#922855;--ink:white}
+:root[data-theme=light][data-palette=lagoon]{--brand:#146d61;--accent:#176575;--ink:white}
+:root[data-theme=light][data-palette=orchid]{--brand:#663d9c;--accent:#763e91;--ink:white}
+:root[data-theme=light][data-palette=amber]{--brand:#87570b;--accent:#8a500d;--ink:white}
+.wallpaper{position:fixed;inset:0;overflow:hidden;pointer-events:none;background:var(--bg)}
+.wallpaper img{position:absolute;inset:0;width:100%;height:100%;object-fit:cover;object-position:50% 38%;opacity:.72}
+.wallpaper img:not([src]){display:none}
+.wallpaper::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,#090a1734,#10131bc4 66%,#10131bf0)}
+:root[data-theme=light] .wallpaper::after{background:linear-gradient(180deg,#f7f4fb38,#f8f4fada 70%,#f8f4faee)}
+.card-wallpaper .shell{position:relative}
+.card-wallpaper .sidebar,.card-wallpaper .top{background:color-mix(in srgb,var(--sidebar) 88%,transparent);backdrop-filter:blur(14px)}
+.card-wallpaper .top{justify-content:flex-end;flex-wrap:wrap;min-height:64px;height:auto;padding-block:.55rem;gap:.45rem}
+.card-wallpaper .page-head{border:1px solid var(--line);border-radius:19px;padding:clamp(1rem,3vw,1.75rem);background:color-mix(in srgb,var(--panel) 76%,transparent);backdrop-filter:blur(9px);margin-bottom:1.1rem}
+.card-wallpaper .filters,.card-wallpaper .group-options button,.card-wallpaper .map-card,.card-wallpaper .song-card{background:color-mix(in srgb,var(--panel) 96%,transparent)}
+.card-wallpaper #status{display:table;background:var(--panel);border:1px solid var(--line);border-radius:9px;padding:.3rem .6rem}
+.wallpaper-credit{margin-right:auto;font-size:.77rem;color:var(--muted)}
+.card-wallpaper footer{background:var(--sidebar)}
+@media(max-width:480px){.card-wallpaper .top button{font-size:.77rem}.wallpaper-credit{font-size:.66rem}.wallpaper img{object-position:52% 35%}}

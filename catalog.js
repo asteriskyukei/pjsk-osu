@@ -1,10 +1,10 @@
 "use strict";
-const filters = new URLSearchParams(location.search);
-const status = filters.get("status") ?? "ranked";
-const mode = filters.get("mode") || "";
-const query = filters.get("q") || "";
+let filters = new URLSearchParams(location.search);
+let status = filters.get("status") ?? "ranked";
+let mode = filters.get("mode") || "";
+let query = filters.get("q") || "";
 const sorts = ["popular","plays","favorites","recent","updated","stars","title"];
-const sort = sorts.includes(filters.get("sort")) ? filters.get("sort") : "popular";
+let sort = sorts.includes(filters.get("sort")) ? filters.get("sort") : "popular";
 const songView = filters.get("view") === "unmapped";
 const favoriteView = !songView && filters.get("favorites") === "1";
 const activeNav = document.querySelector(songView ? "#nav-unmapped" : favoriteView ? "#nav-favorites" : "#nav-maps");
@@ -14,19 +14,12 @@ const form = document.querySelector(".filters");
 const groupOptions = [...document.querySelectorAll(".group-picker button[data-group]")];
 const groupLabels = Object.fromEntries(groupOptions.map(button => [button.dataset.group,button.textContent.trim()]));
 const requestedGroup = filters.get("group") || "";
-const group = Object.hasOwn(groupLabels,requestedGroup) ? requestedGroup : "";
+let group = Object.hasOwn(groupLabels,requestedGroup) ? requestedGroup : "";
 for (const [field,value] of Object.entries({status,mode,sort,group,q:query})) form.elements[field].value = value;
 if (songView || favoriteView) {
   const field = document.createElement("input");
   Object.assign(field,{type:"hidden",name:songView ? "view" : "favorites",value:songView ? "unmapped" : "1"});
   form.append(field);
-}
-for (const option of groupOptions) {
-  option.setAttribute("aria-pressed",String(option.dataset.group === group));
-  option.addEventListener("click",() => {
-    form.elements.group.value = option.dataset.group;
-    form.requestSubmit();
-  });
 }
 const outlet = document.querySelector("#maps");
 const info = document.querySelector("#status");
@@ -161,6 +154,12 @@ function appendGroups(container, groups) {
     href.set("group",group);
     href.delete("page");
     const badge = link(groupLabels[group] || group,"?" + href);
+    badge.addEventListener("click",event => {
+      if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+      event.preventDefault();
+      form.elements.group.value = group;
+      updateFilters("pushState");
+    });
     badge.className = "group-badge";
     badge.dataset.group = group;
     badges.append(badge);
@@ -218,7 +217,7 @@ function card(map, difficulties) {
     else favoriteIds.add(map.id);
     favorite.textContent = favoriteIds.has(map.id) ? "♥" : "♡";
     store("pages-favorites",[...favoriteIds]);
-    if (favoriteView) article.remove();
+    if (favoriteView) renderResults(loadedCatalog);
   };
   actions.append(favorite);
   content.append(actions);
@@ -286,6 +285,59 @@ function songCard(song) {
   card.append(art,copy);
   return card;
 }
+let loadedCatalog;
+let searchTimeout;
+function syncGroupButtons() {
+  for (const option of groupOptions) option.setAttribute("aria-pressed",String(option.dataset.group === group));
+}
+function updateFilters(historyMode) {
+  clearTimeout(searchTimeout);
+  const next = new URLSearchParams(new FormData(form));
+  for (const [key,value] of [...next]) if (!value) next.delete(key);
+  if (next.toString() === filters.toString()) return;
+  history[historyMode](null,"","?" + next);
+  restoreFilters();
+}
+function restoreFilters() {
+  clearTimeout(searchTimeout);
+  filters = new URLSearchParams(location.search);
+  status = filters.get("status") ?? "ranked";
+  mode = filters.get("mode") || "";
+  query = filters.get("q") || "";
+  sort = sorts.includes(filters.get("sort")) ? filters.get("sort") : "popular";
+  group = Object.hasOwn(groupLabels,filters.get("group")) ? filters.get("group") : "";
+  for (const [field,value] of Object.entries({status,mode,sort,group,q:query})) form.elements[field].value = value;
+  syncGroupButtons();
+  if (loadedCatalog) {
+    stopCatalogPreview();
+    renderResults(loadedCatalog);
+  }
+}
+for (const option of groupOptions) {
+  option.addEventListener("click",() => {
+    form.elements.group.value = option.dataset.group;
+    updateFilters("pushState");
+  });
+}
+syncGroupButtons();
+form.addEventListener("submit",event => {
+  event.preventDefault();
+  updateFilters("pushState");
+});
+form.addEventListener("change",event => {
+  if (event.target.matches("select")) updateFilters("pushState");
+});
+function scheduleSearch() {
+  clearTimeout(searchTimeout);
+  searchTimeout = setTimeout(() => updateFilters("replaceState"),220);
+}
+form.elements.q.addEventListener("input",event => {
+  if (!event.isComposing) scheduleSearch();
+});
+form.elements.q.addEventListener("compositionstart",() => clearTimeout(searchTimeout));
+form.elements.q.addEventListener("compositionend",scheduleSearch);
+window.addEventListener("popstate",restoreFilters);
+
 async function display() {
   if (refreshInProgress || playing) return;
   refreshInProgress = true;
@@ -309,50 +361,95 @@ async function display() {
     if (shownRevision === updated && !fallback) return;
     shownRevision = fallback ? null : updated;
     document.querySelector("#updated").textContent = (fallback ? "배포본 데이터 · " : "공개 데이터 갱신 · ") + new Date(updated).toLocaleString("ko-KR");
-    outlet.replaceChildren();
-    pagination.replaceChildren();
-    const eligible = diff => (status === "all" || diff.status === status) && (!mode || diff.mode === mode);
-    const term = query.normalize("NFKC").toLowerCase();
-    const inGroup = item => !group || item.groups?.includes(group);
-    const matches = songView
-      ? unmapped.filter(song => inGroup(song) && [song.title,song.artist,song.composer,...song.aliases]
-        .some(value => value && value.normalize("NFKC").toLowerCase().includes(term)))
-      : maps.filter(map => inGroup(map) && (!favoriteView || favoriteIds.has(map.id))
-      && (status === "all" && !mode || map.difficulties.some(eligible))
-      && [map.title,map.title_unicode,map.artist,map.artist_unicode,map.creator,...map.songs]
-        .some(value => value && value.normalize("NFKC").toLowerCase().includes(term)))
-      .map(map => {
-        const difficulties = map.difficulties.filter(eligible);
-        return {map,difficulties,maxStars:difficulties.reduce((max,diff) => Math.max(max,number(diff.stars)),0)};
-      });
-    if (!songView) matches.sort((a,b) => orderBy[sort](a,b) || a.map.id - b.map.id);
-    const count = Math.max(1,Math.ceil(matches.length / 30));
-    const page = Math.min(count,Math.max(1,Number.parseInt(filters.get("page"),10) || 1));
-    info.textContent = songView
-      ? (matches.length ? matches.length + "곡" : "조건에 맞는 미매핑 수록곡이 없습니다.")
-      : (matches.length ? matches.length + "개 비트맵 세트" : "조건에 맞는 비트맵이 없습니다.");
-    for (const item of matches.slice((page - 1) * 30,page * 30)) {
-      outlet.append(songView ? songCard(item) : card(item.map,item.difficulties));
-    }
-    if (matches.length) {
-      const targets = Array.from({length:count},(_,index) => [index + 1,String(index + 1)]);
-      if (page > 1) targets.unshift([page - 1,"← 이전"]);
-      if (page < count) targets.push([page + 1,"다음 →"]);
-      for (const [target,label] of targets) {
-        const href = new URLSearchParams(filters);
-        href.set("page",target);
-        const pageLink = link(label,"?" + href);
-        if (label === String(target)) {
-          pageLink.setAttribute("aria-label",label + " 페이지");
-          if (target === page) pageLink.setAttribute("aria-current","page");
-        }
-        pagination.append(pageLink);
-      }
-    }
+    loadedCatalog = {maps,unmapped};
+    renderResults(loadedCatalog);
   } catch {
     if (shownRevision === null) info.textContent = "공개 데이터를 불러오지 못했습니다.";
   } finally { refreshInProgress = false; }
 }
+function renderResults({maps,unmapped}) {
+  outlet.replaceChildren();
+  pagination.replaceChildren();
+  const eligible = diff => (status === "all" || diff.status === status) && (!mode || diff.mode === mode);
+  const term = query.normalize("NFKC").toLowerCase();
+  const inGroup = item => !group || item.groups?.includes(group);
+  const matches = songView
+    ? unmapped.filter(song => inGroup(song) && [song.title,song.artist,song.composer,...song.aliases]
+      .some(value => value && value.normalize("NFKC").toLowerCase().includes(term)))
+    : maps.filter(map => inGroup(map) && (!favoriteView || favoriteIds.has(map.id))
+    && (status === "all" && !mode || map.difficulties.some(eligible))
+    && [map.title,map.title_unicode,map.artist,map.artist_unicode,map.creator,...map.songs]
+      .some(value => value && value.normalize("NFKC").toLowerCase().includes(term)))
+    .map(map => {
+      const difficulties = map.difficulties.filter(eligible);
+      return {map,difficulties,maxStars:difficulties.reduce((max,diff) => Math.max(max,number(diff.stars)),0)};
+    });
+  if (!songView) matches.sort((a,b) => orderBy[sort](a,b) || a.map.id - b.map.id);
+  const count = Math.max(1,Math.ceil(matches.length / 30));
+  const page = Math.min(count,Math.max(1,Number.parseInt(filters.get("page"),10) || 1));
+  info.textContent = songView
+    ? (matches.length ? matches.length + "곡" : "조건에 맞는 미매핑 수록곡이 없습니다.")
+    : (matches.length ? matches.length + "개 비트맵 세트" : "조건에 맞는 비트맵이 없습니다.");
+  for (const item of matches.slice((page - 1) * 30,page * 30)) {
+    outlet.append(songView ? songCard(item) : card(item.map,item.difficulties));
+  }
+  if (matches.length) {
+    const targets = Array.from({length:count},(_,index) => [index + 1,String(index + 1)]);
+    if (page > 1) targets.unshift([page - 1,"← 이전"]);
+    if (page < count) targets.push([page + 1,"다음 →"]);
+    for (const [target,label] of targets) {
+      const href = new URLSearchParams(filters);
+      href.set("page",target);
+      const pageLink = link(label,"?" + href);
+      if (label === String(target)) {
+        pageLink.setAttribute("aria-label",label + " 페이지");
+        if (target === page) pageLink.setAttribute("aria-current","page");
+      }
+      pageLink.addEventListener("click",event => {
+        if (event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        history.pushState(null,"",pageLink.href);
+        restoreFilters();
+        info.scrollIntoView({block:"nearest"});
+      });
+      pagination.append(pageLink);
+    }
+  }
+}
+
 display();
 setInterval(() => { if (!document.hidden) display(); },60000);
 document.addEventListener("visibilitychange",() => { if (!document.hidden) display(); });
+
+const wallpapers = [
+  [165,"res012_no007","rose"],[250,"res010_no009","lagoon"],
+  [350,"res006_no015","orchid"],[450,"res015_no015","amber"],
+  [650,"res026_no027","lagoon"],[850,"res011_no034","orchid"],
+  [950,"res025_no038","rose"],[1050,"res016_no040","amber"],
+];
+const background = document.querySelector(".wallpaper img");
+const wallpaperCredit = document.querySelector("#wallpaper-credit");
+const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
+let wallpaperId = read("last-wallpaper",null);
+let wallpaperPending = false;
+function changeWallpaper() {
+  if (wallpaperPending) return;
+  wallpaperPending = true;
+  const choices = wallpapers.filter(([id]) => id !== wallpaperId);
+  const [id,bundle,palette] = choices[Math.floor(Math.random() * choices.length)];
+  const image = new Image();
+  image.referrerPolicy = "no-referrer";
+  image.onload = () => {
+    background.src = image.src;
+    document.documentElement.dataset.palette = palette;
+    wallpaperCredit.href = "https://sekai.best/card/" + id;
+    wallpaperId = id;
+    store("last-wallpaper",id);
+    wallpaperPending = false;
+  };
+  image.onerror = () => { wallpaperPending = false; };
+  image.src = "https://storage.sekai.best/sekai-jp-assets/character/member/" + bundle + "/card_after_training.webp";
+}
+document.querySelector("#shuffle-wallpaper").addEventListener("click",changeWallpaper);
+changeWallpaper();
+setInterval(() => { if (!document.hidden && !reducedMotion.matches) changeWallpaper(); },45000);
