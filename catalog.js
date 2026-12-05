@@ -31,13 +31,14 @@ function link(text, href) {
   return item;
 }
 const modeInfo = [
-  ["osu","오스","◎"], ["taiko","태고","◉"], ["fruits","캐치","♧"], ["mania","매니아","▥"]
+  ["osu","오스","◎"], ["taiko","태고","🥁"], ["fruits","캐치","🍒"], ["mania","매니아","▥"]
 ];
 const modeNames = Object.fromEntries(modeInfo.map(([key,label]) => [key,label]));
 const modeBadge = (mode, label, icon, count) => {
   const badge = element("span");
   badge.className = "mode-badge";
   badge.dataset.mode = mode;
+  badge.setAttribute("role","img");
   badge.setAttribute("aria-label",label + " 난이도 " + count + "개");
   badge.title = label + " 난이도 " + count + "개";
   const mark = element("span",icon);
