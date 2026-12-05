@@ -28,6 +28,7 @@ if (songView) {
     form.elements[field].closest("label").hidden = true;
   }
   outlet.className = "song-grid";
+  document.querySelector("#jacket-credit").hidden = false;
 }
 const pagination = document.querySelector("#pages");
 const liveCatalog = "https://raw.githubusercontent.com/asteriskyukei/pjsk-osu/refs/heads/catalog-data/catalog.json";
@@ -214,9 +215,15 @@ function songCard(song) {
   card.className = "song-card";
   const art = element("div");
   art.className = "art";
+  const fallback = element("span","♫");
+  fallback.className = "song-jacket-placeholder";
+  fallback.setAttribute("aria-hidden","true");
+  art.append(fallback);
   if (song.jacket) {
     const image = element("img");
-    Object.assign(image,{src:song.jacket,alt:"",loading:"lazy"});
+    Object.assign(image,{alt:"",loading:"lazy",decoding:"async"});
+    image.addEventListener("error",() => image.remove(),{once:true});
+    image.src = song.jacket;
     art.append(image);
   }
   const copy = element("div");

@@ -45,3 +45,6 @@
 .preview-volume[hidden]{display:none}
 .preview-volume input{padding:0;accent-color:var(--brand)}
 .preview-volume output{font-variant-numeric:tabular-nums;text-align:right;min-width:3.5ch}
+.song-jacket-placeholder{position:absolute;inset:0;display:grid;place-items:center;color:var(--muted);font-size:2rem}
+.song-card .art img{position:relative}
+#jacket-credit a{color:var(--brand);text-underline-offset:.2em}
