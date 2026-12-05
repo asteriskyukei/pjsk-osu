@@ -56,3 +56,12 @@
 .group-badge{display:inline-flex;padding:.15rem .43rem;border:1px solid currentColor;border-radius:20px;color:var(--accent);font-size:.72rem;line-height:1.35;overflow-wrap:anywhere}
 .group-badge[data-group=virtual-singer],.group-badge[data-group=more-more-jump]{color:var(--brand)}
 .group-badge:hover{text-decoration:underline}
+.group-picker{border:0;padding:0;margin:0 0 .9rem;min-width:0}
+.group-picker legend{color:var(--muted);font-size:.82rem;font-weight:700;margin:0 0 .35rem}
+.group-options{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:.5rem}
+.group-options button{display:grid;justify-items:center;align-content:center;gap:.25rem;padding:.45rem .25rem;min-width:0;min-height:86px;background:var(--panel);font-size:.72rem;text-align:center;line-height:1.3}
+.group-options button[aria-pressed=true]{border-color:var(--brand);background:var(--raised);color:var(--brand);box-shadow:inset 0 0 0 1px var(--brand)}
+.group-options img{width:100%;max-width:112px;height:45px;object-fit:contain}
+.all-groups-mark{height:45px;display:grid;place-items:center;font-size:1.5rem;color:var(--brand)}
+@media(max-width:900px){.group-options{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media(max-width:480px){.group-options{grid-template-columns:repeat(3,minmax(0,1fr))}}

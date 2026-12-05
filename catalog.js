@@ -11,8 +11,8 @@ const activeNav = document.querySelector(songView ? "#nav-unmapped" : favoriteVi
 activeNav.classList.add("selected");
 activeNav.setAttribute("aria-current","page");
 const form = document.querySelector(".filters");
-const groupLabels = Object.fromEntries(Array.from(form.elements.group.options,
-  option => [option.value,option.textContent]));
+const groupOptions = [...document.querySelectorAll(".group-picker button[data-group]")];
+const groupLabels = Object.fromEntries(groupOptions.map(button => [button.dataset.group,button.textContent.trim()]));
 const requestedGroup = filters.get("group") || "";
 const group = Object.hasOwn(groupLabels,requestedGroup) ? requestedGroup : "";
 for (const [field,value] of Object.entries({status,mode,sort,group,q:query})) form.elements[field].value = value;
@@ -20,6 +20,13 @@ if (songView || favoriteView) {
   const field = document.createElement("input");
   Object.assign(field,{type:"hidden",name:songView ? "view" : "favorites",value:songView ? "unmapped" : "1"});
   form.append(field);
+}
+for (const option of groupOptions) {
+  option.setAttribute("aria-pressed",String(option.dataset.group === group));
+  option.addEventListener("click",() => {
+    form.elements.group.value = option.dataset.group;
+    form.requestSubmit();
+  });
 }
 const outlet = document.querySelector("#maps");
 const info = document.querySelector("#status");
