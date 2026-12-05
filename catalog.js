@@ -224,7 +224,7 @@ function songCard(song) {
   art.append(fallback);
   if (song.jacket) {
     const image = element("img");
-    Object.assign(image,{alt:"",loading:"lazy",decoding:"async"});
+    Object.assign(image,{alt:"",loading:"lazy",decoding:"async",referrerPolicy:"no-referrer"});
     image.addEventListener("error",() => image.remove(),{once:true});
     image.src = song.jacket.replace("/sekai-tw-assets/","/sekai-tc-assets/");
     art.append(image);
