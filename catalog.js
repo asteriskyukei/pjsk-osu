@@ -88,6 +88,51 @@ function stopCatalogPreview() {
   if (visibleVolume) visibleVolume.hidden = true;
   visibleVolume = null;
 }
+function makePreview(url,label = "▶") {
+  const feedback = element("small");
+  feedback.className = "preview-feedback";
+  feedback.setAttribute("role","status");
+  const preview = element("button",label);
+  preview.type = "button";
+  preview.setAttribute("aria-label","미리듣기");
+  const volumeControl = element("label");
+  volumeControl.className = "preview-volume";
+  volumeControl.hidden = true;
+  const slider = element("input");
+  Object.assign(slider,{type:"range",min:0,max:100,step:1,value:previewVolume});
+  slider.setAttribute("aria-label","미리듣기 볼륨");
+  const value = element("output",previewVolume + "%");
+  slider.addEventListener("input",() => {
+    previewVolume = Number(slider.value);
+    value.textContent = previewVolume + "%";
+    if (playing === preview && player) player.volume = previewVolume / 100;
+    store("preview-volume",previewVolume);
+  });
+  volumeControl.append(element("span","볼륨"),slider,value);
+  preview.onclick = async () => {
+    if (playing === preview) { stopCatalogPreview(); return; }
+    stopCatalogPreview();
+    preview.dataset.label = label;
+    feedback.textContent = "";
+    playing = preview;
+    const audio = new Audio(url);
+    player = audio;
+    audio.volume = previewVolume / 100;
+    slider.value = previewVolume;
+    value.textContent = previewVolume + "%";
+    visibleVolume = volumeControl;
+    volumeControl.hidden = false;
+    preview.textContent = "■ 중지";
+    audio.onended = () => { if (player === audio) stopCatalogPreview(); };
+    try { await audio.play(); } catch {
+      if (player === audio && playing === preview) {
+        stopCatalogPreview();
+        feedback.textContent = "음원을 재생하지 못했습니다. 다시 시도해 주세요.";
+      }
+    }
+  };
+  return {button:preview,volume:volumeControl,feedback};
+}
 function metaBadge(type,label,value) {
   const badge = element("span");
   badge.className = "map-meta-badge";
@@ -134,43 +179,8 @@ function card(map, difficulties) {
   const actions = element("div");
   actions.className = "actions";
   actions.append(link("osu! 페이지",cover.href),link("다운로드",cover.href + "/download"));
-  let volumeControl;
-  if (map.preview) {
-    const preview = element("button","▶");
-    preview.type = "button";
-    preview.setAttribute("aria-label","미리듣기");
-    volumeControl = element("label");
-    volumeControl.className = "preview-volume";
-    volumeControl.hidden = true;
-    const slider = element("input");
-    Object.assign(slider,{type:"range",min:0,max:100,step:1,value:previewVolume});
-    slider.setAttribute("aria-label","미리듣기 볼륨");
-    const value = element("output",previewVolume + "%");
-    slider.addEventListener("input",() => {
-      previewVolume = Number(slider.value);
-      value.textContent = previewVolume + "%";
-      if (playing === preview && player) player.volume = previewVolume / 100;
-      store("preview-volume",previewVolume);
-    });
-    volumeControl.append(element("span","볼륨"),slider,value);
-    preview.onclick = async () => {
-      if (playing === preview) { stopCatalogPreview(); return; }
-      stopCatalogPreview();
-      preview.dataset.label = "▶";
-      playing = preview;
-      const audio = new Audio(map.preview);
-      player = audio;
-      audio.volume = previewVolume / 100;
-      slider.value = previewVolume;
-      value.textContent = previewVolume + "%";
-      visibleVolume = volumeControl;
-      volumeControl.hidden = false;
-      preview.textContent = "■ 중지";
-      audio.onended = () => { if (player === audio) stopCatalogPreview(); };
-      try { await audio.play(); } catch { if (player === audio) stopCatalogPreview(); }
-    };
-    actions.prepend(preview);
-  }
+  const previewControls = map.preview ? makePreview(map.preview) : null;
+  if (previewControls) actions.prepend(previewControls.button);
   const favorite = element("button",favoriteIds.has(map.id) ? "♥" : "♡");
   favorite.type = "button";
   favorite.setAttribute("aria-label","즐겨찾기 전환");
@@ -183,7 +193,7 @@ function card(map, difficulties) {
   };
   actions.append(favorite);
   content.append(actions);
-  if (volumeControl) content.append(volumeControl);
+  if (previewControls) content.append(previewControls.volume,previewControls.feedback);
   if (difficulties.length) {
     const detail = element("details");
     const summary = element("summary");
@@ -236,6 +246,13 @@ function songCard(song) {
   if (artist) copy.append(element("span",artist));
   if (song.unit) copy.append(element("small",song.unit));
   if (song.regions) copy.append(element("small",song.regions));
+  if (song.preview) {
+    const preview = makePreview(song.preview,"▶ 미리듣기");
+    const actions = element("div");
+    actions.className = "actions";
+    actions.append(preview.button);
+    copy.append(actions,preview.volume,preview.feedback);
+  }
   card.append(art,copy);
   return card;
 }

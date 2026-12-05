@@ -50,3 +50,5 @@
 #jacket-credit a{color:var(--brand);text-underline-offset:.2em}
 .map-meta-badge[data-type=plays]{color:#99e2e6;background:#83dce617}
 :root[data-theme=light] .map-meta-badge[data-type=plays]{color:#146b70}
+.preview-feedback:empty{display:none}
+.song-card .actions button{font-size:.83rem;padding:.35rem .55rem}
