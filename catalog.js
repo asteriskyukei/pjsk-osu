@@ -424,33 +424,65 @@ display();
 setInterval(() => { if (!document.hidden) display(); },60000);
 document.addEventListener("visibilitychange",() => { if (!document.hidden) display(); });
 
+// Four trained 4-star cards per character, grouped by character ID.
 const wallpapers = [
-  [165,"res012_no007","rose"],[250,"res010_no009","lagoon"],
-  [350,"res006_no015","orchid"],[450,"res015_no015","amber"],
-  [650,"res026_no027","lagoon"],[850,"res011_no034","orchid"],
-  [950,"res025_no038","rose"],[1050,"res016_no040","amber"],
+  [279,"res001_no010","rose"],[535,"res001_no020","lagoon"],[961,"res001_no035","orchid"],[1375,"res001_no050","amber"],
+  [244,"res002_no011","rose"],[577,"res002_no022","lagoon"],[962,"res002_no038","orchid"],[1334,"res002_no052","amber"],
+  [259,"res003_no011","rose"],[536,"res003_no024","lagoon"],[963,"res003_no037","orchid"],[1291,"res003_no050","amber"],
+  [246,"res004_no009","rose"],[578,"res004_no024","lagoon"],[910,"res004_no036","orchid"],[1307,"res004_no052","amber"],
+  [291,"res005_no011","rose"],[590,"res005_no021","lagoon"],[933,"res005_no037","orchid"],[1351,"res005_no051","amber"],
+  [350,"res006_no015","orchid"],[631,"res006_no024","lagoon"],[938,"res006_no036","orchid"],[1300,"res006_no051","amber"],
+  [243,"res007_no010","rose"],[630,"res007_no024","lagoon"],[1007,"res007_no038","orchid"],[1400,"res007_no052","amber"],
+  [274,"res008_no010","rose"],[632,"res008_no025","lagoon"],[1029,"res008_no038","orchid"],[1406,"res008_no054","amber"],
+  [292,"res009_no011","rose"],[670,"res009_no026","lagoon"],[1017,"res009_no038","orchid"],[1346,"res009_no053","amber"],
+  [250,"res010_no009","lagoon"],[596,"res010_no022","lagoon"],[975,"res010_no037","orchid"],[1368,"res010_no051","amber"],
+  [254,"res011_no009","rose"],[671,"res011_no026","lagoon"],[850,"res011_no034","orchid"],[1387,"res011_no055","amber"],
+  [165,"res012_no007","rose"],[660,"res012_no025","lagoon"],[1065,"res012_no041","orchid"],[1415,"res012_no055","amber"],
+  [232,"res013_no011","rose"],[606,"res013_no022","lagoon"],[956,"res013_no037","orchid"],[1397,"res013_no055","amber"],
+  [261,"res014_no011","rose"],[607,"res014_no023","lagoon"],[987,"res014_no038","orchid"],[1339,"res014_no053","amber"],
+  [269,"res015_no010","rose"],[450,"res015_no015","amber"],[1005,"res015_no038","orchid"],[1364,"res015_no051","amber"],
+  [270,"res016_no011","rose"],[601,"res016_no022","lagoon"],[1050,"res016_no040","amber"],[1412,"res016_no055","amber"],
+  [237,"res017_no010","rose"],[612,"res017_no025","lagoon"],[949,"res017_no037","orchid"],[1357,"res017_no052","amber"],
+  [239,"res018_no010","rose"],[542,"res018_no021","lagoon"],[904,"res018_no035","orchid"],[1362,"res018_no053","amber"],
+  [217,"res019_no009","rose"],[613,"res019_no024","lagoon"],[1012,"res019_no039","orchid"],[1345,"res019_no051","amber"],
+  [285,"res020_no012","rose"],[564,"res020_no022","lagoon"],[944,"res020_no035","orchid"],[1329,"res020_no051","amber"],
+  [145,"res021_no011","rose"],[509,"res021_no028","lagoon"],[979,"res021_no048","orchid"],[1358,"res021_no062","amber"],
+  [245,"res022_no009","rose"],[661,"res022_no026","lagoon"],[1030,"res022_no040","orchid"],[1392,"res022_no053","amber"],
+  [256,"res023_no009","rose"],[618,"res023_no025","lagoon"],[1000,"res023_no040","orchid"],[1347,"res023_no053","amber"],
+  [238,"res024_no011","rose"],[638,"res024_no026","lagoon"],[1052,"res024_no042","orchid"],[1404,"res024_no055","amber"],
+  [251,"res025_no011","rose"],[702,"res025_no026","lagoon"],[950,"res025_no038","rose"],[1424,"res025_no055","amber"],
+  [280,"res026_no011","rose"],[650,"res026_no027","lagoon"],[984,"res026_no041","orchid"],[1401,"res026_no057","amber"],
 ];
 const background = document.querySelector(".wallpaper img");
 const wallpaperCredit = document.querySelector("#wallpaper-credit");
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
-let wallpaperId = read("last-wallpaper",null);
+const savedHistory = read("wallpaper-history", [read("last-wallpaper",null)]);
+const recentWallpapers = Array.isArray(savedHistory) ? savedHistory.slice(-20) : [];
 let wallpaperPending = false;
 function changeWallpaper() {
   if (wallpaperPending) return;
   wallpaperPending = true;
-  const choices = wallpapers.filter(([id]) => id !== wallpaperId);
-  const [id,bundle,palette] = choices[Math.floor(Math.random() * choices.length)];
+  const choices = wallpapers.filter(([id]) => !recentWallpapers.includes(id));
+  tryWallpaper(choices, 3);
+}
+function tryWallpaper(choices, attemptsLeft) {
+  const index = Math.floor(Math.random() * choices.length);
+  const [id,bundle,palette] = choices.splice(index,1)[0];
   const image = new Image();
   image.referrerPolicy = "no-referrer";
   image.onload = () => {
     background.src = image.src;
     document.documentElement.dataset.palette = palette;
     wallpaperCredit.href = "https://sekai.best/card/" + id;
-    wallpaperId = id;
-    store("last-wallpaper",id);
+    recentWallpapers.push(id);
+    if (recentWallpapers.length > 20) recentWallpapers.shift();
+    store("wallpaper-history",recentWallpapers);
     wallpaperPending = false;
   };
-  image.onerror = () => { wallpaperPending = false; };
+  image.onerror = () => {
+    if (attemptsLeft > 1) tryWallpaper(choices, attemptsLeft - 1);
+    else wallpaperPending = false;
+  };
   image.src = "https://storage.sekai.best/sekai-jp-assets/character/member/" + bundle + "/card_after_training.webp";
 }
 document.querySelector("#shuffle-wallpaper").addEventListener("click",changeWallpaper);
