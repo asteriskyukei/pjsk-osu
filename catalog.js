@@ -85,13 +85,12 @@ const orderBy = {
 const countFormat = new Intl.NumberFormat(uiLocale);
 let previewVolume = Math.min(100,Math.max(0,Number(read("preview-volume",65)) || 0));
 let visibleVolume = null;
-function stopCatalogPreview() {
+function stopCatalogPreview(switching = false) {
+  spectrum.stop(switching);
   if (playing) playing.setAttribute("aria-label",t("preview"));
   stopPreview();
   player = null;
-  previewBackground?.replaceWith(background);
-  previewBackground = null;
-  wallpaperCredit.hidden = false;
+  if (!switching) restoreWallpaper();
   if (visibleVolume) visibleVolume.hidden = true;
   visibleVolume = null;
 }
@@ -118,11 +117,13 @@ function makePreview(url,artwork,label = "▶") {
   volumeControl.append(element("span",t("volume")),slider,value);
   preview.onclick = async () => {
     if (playing === preview) { stopCatalogPreview(); return; }
-    stopCatalogPreview();
+    stopCatalogPreview(true);
     preview.dataset.label = label;
     feedback.textContent = "";
     playing = preview;
-    const audio = new Audio(url);
+    const audio = new Audio();
+    spectrum.prepare(audio,volumeControl);
+    audio.src = url;
     player = audio;
     audio.volume = previewVolume / 100;
     slider.value = previewVolume;
@@ -132,15 +133,18 @@ function makePreview(url,artwork,label = "▶") {
     preview.textContent = "■ " + t("stop");
     preview.setAttribute("aria-label",t("stop"));
     audio.onplaying = () => {
-      if (player !== audio || !artwork) return;
+      audio.onplaying = null;
+      if (player !== audio) return;
+      if (!artwork) return restoreWallpaper();
       const image = new Image();
       image.alt = "";
       image.onload = () => {
         if (player !== audio) return;
-        (previewBackground || background).replaceWith(image);
         previewBackground = image;
+        showWallpaper(image);
         wallpaperCredit.hidden = true;
       };
+      image.onerror = () => { if (player === audio) restoreWallpaper(); };
       image.src = artwork;
     };
     audio.onended = () => { if (player === audio) stopCatalogPreview(); };
@@ -150,8 +154,17 @@ function makePreview(url,artwork,label = "▶") {
         feedback.textContent = t("audioError");
       }
     }
+    try {
+      await audio.play();
+    } catch {
+      if (player !== audio) return;
+      if (!audio.crossOrigin) return playbackFailed();
+      audio.removeAttribute("crossorigin");
+      spectrum.offer(audio,volumeControl);
+      audio.src = url;
+      try { await audio.play(); } catch { return playbackFailed(); }
+    }
     audio.onerror = playbackFailed;
-    try { await audio.play(); } catch { playbackFailed(); }
   };
   return {button:preview,volume:volumeControl,feedback};
 }
@@ -472,7 +485,25 @@ const wallpapers = [
   [280,"res026_no011","rose"],[650,"res026_no027","lagoon"],[984,"res026_no041","orchid"],[1401,"res026_no057","amber"],
 ];
 let previewBackground;
-const background = document.querySelector(".wallpaper img");
+const wallpaper = document.querySelector(".wallpaper");
+let background = wallpaper.querySelector("img");
+let displayed = background;
+function showWallpaper(image) {
+  if (displayed === image) return;
+  const old = displayed;
+  displayed = image;
+  image.classList.add("fading");
+  wallpaper.append(image);
+  image.getBoundingClientRect();
+  old.classList.add("fading");
+  image.classList.remove("fading");
+  setTimeout(() => { if (old !== displayed) old.remove(); },700);
+}
+function restoreWallpaper() {
+  previewBackground = null;
+  wallpaperCredit.hidden = false;
+  showWallpaper(background);
+}
 const wallpaperCredit = document.querySelector("#wallpaper-credit");
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
 const savedHistory = read("wallpaper-history", [read("last-wallpaper",null)]);
@@ -490,7 +521,9 @@ function tryWallpaper(choices, attemptsLeft) {
   const image = new Image();
   image.referrerPolicy = "no-referrer";
   image.onload = () => {
-    background.src = image.src;
+    image.alt = "";
+    background = image;
+    if (!previewBackground) showWallpaper(image);
     document.documentElement.dataset.palette = palette;
     wallpaperCredit.href = "https://sekai.best/card/" + id;
     recentWallpapers.push(id);

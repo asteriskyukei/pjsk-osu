@@ -93,3 +93,9 @@
 .language-menu img{display:block;width:20px;height:14px;object-fit:fill;border-radius:2px}
 @media(max-width:480px){.language-menu button{padding:.32rem;min-width:30px}.card-wallpaper .top{column-gap:.4rem}}
 .group-options button>span:last-child{max-width:100%;overflow-wrap:anywhere}
+.wallpaper img{transition:opacity .65s ease}
+.wallpaper img.fading{opacity:0}
+.spectrum{position:fixed;bottom:0;right:0;width:calc(100% - 230px);height:clamp(70px,16vh,160px);z-index:1;pointer-events:none;opacity:0;transition:opacity .4s}
+.spectrum.active{opacity:.48}
+@media(max-width:850px){.spectrum{width:100%}}
+@media(prefers-reduced-motion:reduce){.spectrum{display:none}}
