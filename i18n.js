@@ -1,8 +1,5 @@
 "use strict";
 const uiStrings = {
-  spectrum:["Spectrum · Share tab audio","스펙트럼 · 탭 오디오 공유","スペクトラム · タブ音声を共有","频谱 · 共享标签页音频"],
-  shareHint:["Select this tab with audio","현재 탭 선택 후 오디오 공유","このタブと音声を選択","请选择此标签页并共享音频"],
-  endShare:["Stop sharing","공유 중지","共有を停止","停止共享"],
   maps:["Beatmaps","비트맵","ビートマップ","谱面"],
   unmapped:["Unmapped songs","미매핑 수록곡","未マッピングの楽曲","未匹配歌曲"],
   favorites:["Favorites","즐겨찾기","お気に入り","收藏"],

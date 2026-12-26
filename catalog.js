@@ -86,7 +86,7 @@ const countFormat = new Intl.NumberFormat(uiLocale);
 let previewVolume = Math.min(100,Math.max(0,Number(read("preview-volume",65)) || 0));
 let visibleVolume = null;
 function stopCatalogPreview(switching = false) {
-  spectrum.stop(switching);
+  spectrum.stop();
   if (playing) playing.setAttribute("aria-label",t("preview"));
   stopPreview();
   player = null;
@@ -122,7 +122,7 @@ function makePreview(url,artwork,label = "▶") {
     feedback.textContent = "";
     playing = preview;
     const audio = new Audio();
-    spectrum.prepare(audio,volumeControl);
+    spectrum.prepare(audio);
     audio.src = url;
     player = audio;
     audio.volume = previewVolume / 100;
@@ -142,6 +142,7 @@ function makePreview(url,artwork,label = "▶") {
         if (player !== audio) return;
         previewBackground = image;
         showWallpaper(image);
+        spectrum.start(audio,image);
         wallpaperCredit.hidden = true;
       };
       image.onerror = () => { if (player === audio) restoreWallpaper(); };
@@ -160,7 +161,6 @@ function makePreview(url,artwork,label = "▶") {
       if (player !== audio) return;
       if (!audio.crossOrigin) return playbackFailed();
       audio.removeAttribute("crossorigin");
-      spectrum.offer(audio,volumeControl);
       audio.src = url;
       try { await audio.play(); } catch { return playbackFailed(); }
     }
