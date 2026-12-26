@@ -88,10 +88,14 @@ let visibleVolume = null;
 function stopCatalogPreview() {
   if (playing) playing.setAttribute("aria-label",t("preview"));
   stopPreview();
+  player = null;
+  previewBackground?.replaceWith(background);
+  previewBackground = null;
+  wallpaperCredit.hidden = false;
   if (visibleVolume) visibleVolume.hidden = true;
   visibleVolume = null;
 }
-function makePreview(url,label = "▶") {
+function makePreview(url,artwork,label = "▶") {
   const feedback = element("small");
   feedback.className = "preview-feedback";
   feedback.setAttribute("role","status");
@@ -127,13 +131,27 @@ function makePreview(url,label = "▶") {
     volumeControl.hidden = false;
     preview.textContent = "■ " + t("stop");
     preview.setAttribute("aria-label",t("stop"));
+    audio.onplaying = () => {
+      if (player !== audio || !artwork) return;
+      const image = new Image();
+      image.alt = "";
+      image.onload = () => {
+        if (player !== audio) return;
+        (previewBackground || background).replaceWith(image);
+        previewBackground = image;
+        wallpaperCredit.hidden = true;
+      };
+      image.src = artwork;
+    };
     audio.onended = () => { if (player === audio) stopCatalogPreview(); };
-    try { await audio.play(); } catch {
+    function playbackFailed() {
       if (player === audio && playing === preview) {
         stopCatalogPreview();
         feedback.textContent = t("audioError");
       }
     }
+    audio.onerror = playbackFailed;
+    try { await audio.play(); } catch { playbackFailed(); }
   };
   return {button:preview,volume:volumeControl,feedback};
 }
@@ -210,7 +228,7 @@ function card(map, difficulties) {
   osuPage.target = "_blank";
   osuPage.rel = "noopener noreferrer";
   actions.append(osuPage,link(t("download"),cover.href + "/download"));
-  const previewControls = map.preview ? makePreview(map.preview) : null;
+  const previewControls = map.preview ? makePreview(map.preview,map.cover) : null;
   if (previewControls) actions.prepend(previewControls.button);
   const favorite = element("button",favoriteIds.has(map.id) ? "♥" : "♡");
   favorite.type = "button";
@@ -279,7 +297,7 @@ function songCard(song) {
   if (song.unit && !song.groups?.length) copy.append(element("small",song.unit));
   if (song.regions) copy.append(element("small",song.regions));
   if (song.preview) {
-    const preview = makePreview(song.preview,"▶ " + t("preview"));
+    const preview = makePreview(song.preview,art.querySelector("img")?.src,"▶ " + t("preview"));
     const actions = element("div");
     actions.className = "actions";
     actions.append(preview.button);
@@ -453,6 +471,7 @@ const wallpapers = [
   [251,"res025_no011","rose"],[702,"res025_no026","lagoon"],[950,"res025_no038","rose"],[1424,"res025_no055","amber"],
   [280,"res026_no011","rose"],[650,"res026_no027","lagoon"],[984,"res026_no041","orchid"],[1401,"res026_no057","amber"],
 ];
+let previewBackground;
 const background = document.querySelector(".wallpaper img");
 const wallpaperCredit = document.querySelector("#wallpaper-credit");
 const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
@@ -487,4 +506,4 @@ function tryWallpaper(choices, attemptsLeft) {
 }
 document.querySelector("#shuffle-wallpaper").addEventListener("click",changeWallpaper);
 changeWallpaper();
-setInterval(() => { if (!document.hidden && !reducedMotion.matches) changeWallpaper(); },45000);
+setInterval(() => { if (!player && !document.hidden && !reducedMotion.matches) changeWallpaper(); },45000);
